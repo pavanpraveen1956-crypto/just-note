@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>I Love You Rose</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg1:#2a1045;--bg2:#05010c;--pink:#ffb3c7;color-scheme:dark}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 62%,var(--bg1),var(--bg2) 78%);overflow:hidden;font-family:Georgia,"Times New Roman",serif;color:#fff}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.t{position:absolute;top:2.5vh;left:0;right:0;text-align:center;pointer-events:none;padding:0 16px}
+.t small{display:block;letter-spacing:.35em;color:#e9a0b5;font:11px/1 system-ui,sans-serif;margin-bottom:10px}
+.t h1{font-weight:400;font-size:clamp(18px,3.2vw,30px);margin:0;line-height:1.25}
+.t em{display:block;color:var(--pink);font-size:1.3em;font-style:italic}
+.hint{position:absolute;bottom:12px;left:0;right:0;text-align:center;font:12px system-ui,sans-serif;color:#9b8aa8;pointer-events:none;padding:0 12px}
+#zbtn{position:absolute;right:14px;bottom:44px;background:rgba(255,179,199,.14);color:#ffd3df;border:1px solid rgba(255,179,199,.45);border-radius:999px;padding:9px 16px;font:13px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(4px)}
+#zbtn:hover{background:rgba(255,179,199,.28)}
+
+.stage{opacity:0;transition:opacity 2.4s ease .4s}
+body.open .stage{opacity:1}
+#intro{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 60%,#2a1045,#05010c 78%);transition:opacity 1.8s ease;padding:24px;box-sizing:border-box;overflow:hidden}
+body.open #intro{opacity:0;pointer-events:none}
+.st{position:absolute;border-radius:50%;background:#fff;animation:tw 3s infinite ease-in-out}
+@keyframes tw{0%,100%{opacity:.12}50%{opacity:.9}}
+.card{position:relative;max-width:520px;text-align:center}
+.for{letter-spacing:.35em;font:11px/1 system-ui,sans-serif;color:#e9a0b5;margin-bottom:28px}
+#lines p{font-size:clamp(18px,4.6vw,24px);line-height:1.55;margin:0 0 16px;opacity:0;transform:translateY(10px);transition:opacity 1.4s,transform 1.4s;color:#f6e9f1}
+#lines p.show{opacity:1;transform:none}
+#lines p.em{color:#ffb3c7;font-style:italic}
+.openBtn{margin-top:18px;opacity:0;pointer-events:none;transition:opacity 1.4s;background:linear-gradient(135deg,#ff6fa5,#d81b60);border:0;color:#fff;border-radius:999px;padding:14px 36px;font:600 16px system-ui,sans-serif;cursor:pointer;box-shadow:0 0 30px rgba(255,80,140,.45);animation:pulse 2.4s infinite}
+.openBtn.show{opacity:1;pointer-events:auto}
+@keyframes pulse{0%,100%{box-shadow:0 0 22px rgba(255,80,140,.35)}50%{box-shadow:0 0 42px rgba(255,80,140,.7)}}
+.skip{margin-top:22px;font:12px system-ui,sans-serif;color:#7d6a8c}
+.note{position:absolute;left:0;right:0;bottom:84px;text-align:center;padding:0 24px;font-style:italic;color:#ffc2d6;font-size:clamp(14px,3.4vw,18px);opacity:0;transition:opacity 2.4s ease 9s;pointer-events:none}
+body.open .note{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="c" class="stage"></canvas>
+<div class="t stage"><small>POV</small><h1>I coded you a rose that says <em>“I love you”</em> in many languages.</h1></div>
+<button id="zbtn" class="stage">🔍 Read the words</button>
+<div class="note" id="note"></div>
+<div class="hint stage">move your mouse or drag to rotate · scroll to zoom · double-click to reset</div>
+<div id="intro">
+  <div id="stars"></div>
+  <div class="card">
+    <div class="for" id="forLine"></div>
+    <div id="lines"></div>
+    <button class="openBtn" id="openBtn">Open 🌹</button>
+    <div class="skip" id="skip">tap anywhere to continue</div>
+  </div>
+</div>
+<script>
+'use strict';
+/* =====================================================================
+   I LOVE YOU ROSE  (WebGL2)
+   Every petal, leaf and the stem is filled with neat rows of text that
+   say "I love you" in many languages. Add more languages to PHRASES
+   (up to 160).
+   ===================================================================== */
+const PHRASES=[
+"I love you","Te amo","Je t’aime","Ich liebe dich","Ti amo","Eu te amo","Ik hou van je","Jag älskar dig",
+"Jeg elsker deg","Jeg elsker dig","Minä rakastan sinua","Ég elska þig","Kocham cię","Miluji tě","Ľúbim ťa",
+"Szeretlek","Te iubesc","Σ’αγαπώ","Я тебя люблю","Я тебе кохаю","Обичам те","Volim te","Ljubim te","Të dua",
+"Aš tave myliu","Es tevi mīlu","Ma armastan sind","Seni seviyorum","أحبك","אני אוהב אותך","دوستت دارم",
+"مجھے تم سے محبت ہے","मैं तुमसे प्यार करता हूँ","আমি তোমাকে ভালোবাসি","ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ",
+"હું તને પ્રેમ કરું છું","मी तुझ्यावर प्रेम करतो","ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ","நான் உன்னை காதலிக்கிறேன்",
+"నేను నిన్ను ప్రేమిస్తున్నాను","ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു","මම ඔබට ආදරෙයි","म तिमीलाई माया गर्छु",
+"我爱你","愛してる","사랑해","Anh yêu em","ฉันรักเธอ","ខ្ញុំស្រលាញ់អ្នក","ຂ້ອຍຮັກເຈົ້າ","ချစ်တယ်",
+"Aku cinta kamu","Saya cinta padamu","Mahal kita","Nakupenda","Ngiyakuthanda","Ek is lief vir jou",
+"Mo nifẹ rẹ","Ina son ka","እወድሻለሁ","Aloha au iā ʻoe","Aroha ana ahau ki a koe","Ou te alofa ia te oe",
+"Tá grá agam duit","Rwy’n dy garu di","Tha gaol agam ort","Maite zaitut","T’estimo","Quérote","Mi amas vin",
+"მიყვარხარ","Ես քեզ սիրում եմ","Би чамд хайртай","Мен сені сүйемін","Seni sevaman","Səni sevirəm",
+"Inħobbok","Ech hunn dech gär","Mwen renmen w","Munayki"
+];
+const NP=PHRASES.length;
+const GLYPH=0.024;            // text height in world units (bigger = easier to read, fewer glyphs)
+
+/* ---------- WebGL setup ---------- */
+const cv=document.getElementById('c');
+const gl=cv.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true});
+if(!gl){
+  document.querySelector('.hint').textContent='Your browser does not support WebGL2. Please use the latest Chrome, Edge or Firefox.';
+  throw new Error('WebGL2 not available');
+}
+let W=1,H=1,DPR=1;
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=innerWidth;H=innerHeight;
+  cv.width=Math.floor(W*DPR);cv.height=Math.floor(H*DPR);
+  gl.viewport(0,0,cv.width,cv.height);
+}
+addEventListener('resize',resize);resize();
+
+function makeProgram(vs,fs){
+  const mk=(type,src)=>{
+    const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  const p=gl.createProgram();
+  gl.attachShader(p,mk(gl.VERTEX_SHADER,vs));
+  gl.attachShader(p,mk(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+
+/* ---------- small math helpers ---------- */
+const rnd=Math.random;
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len3=a=>Math.hypot(a[0],a[1],a[2]);
+const norm=a=>{const l=len3(a)||1;return [a[0]/l,a[1]/l,a[2]/l]};
+const mixc=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const sstep=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+
+function mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}return o;}
+function perspective(fov,asp,n,f){const t=1/Math.tan(fov/2);return new Float32Array([t/asp,0,0,0, 0,t,0,0, 0,0,(f+n)/(n-f),-1, 0,0,2*f*n/(n-f),0]);}
+function rotY(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]);}
+function rotX(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]);}
+function trans(x,y,z){return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]);}
+
+/* =====================================================================
+   TEXT ATLAS – every phrase is drawn once at its natural width.
+   ASP[i] = width / height of phrase i, so long phrases get long quads.
+   ===================================================================== */
+const COLS=2,CW=640,CH=56,ROWS=Math.ceil(NP/COLS);
+const atlas=document.createElement('canvas');atlas.width=COLS*CW;atlas.height=ROWS*CH;
+const ax=atlas.getContext('2d');
+ax.fillStyle='#fff';ax.textAlign='left';ax.textBaseline='middle';
+const FONT='"Segoe UI","Nirmala UI","Leelawadee UI","Myanmar Text","Sylfaen","Noto Sans","Noto Sans Kannada","Noto Sans Devanagari",system-ui,sans-serif';
+const ASP=new Float32Array(160);
+PHRASES.forEach((p,i)=>{
+  const x0=(i%COLS)*CW,y0=Math.floor(i/COLS)*CH;
+  ax.font='bold 34px '+FONT;
+  const w=ax.measureText(p).width,s=Math.min(1,600/w);
+  ax.save();ax.translate(x0+8,y0+CH/2+1);ax.scale(s,1);ax.fillText(p,0,0);ax.restore();
+  ASP[i]=(w*s+16)/CH;
+});
+const tex=gl.createTexture();
+gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+gl.generateMipmap(gl.TEXTURE_2D);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
+if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+
+/* =====================================================================
+   GEOMETRY – every part is a parametric surface fn(u,v) -> [x,y,z].
+   addSurfaceRows() lays neat, non-overlapping lines of text on it.
+   ===================================================================== */
+const INST=[];   // per glyph: pos3 normal3 tangent3 colour3 phrase size edge (15 floats)
+
+function arcTable(f,n){                 // cumulative arc length along a curve f(t), t in 0..1
+  const tab=[[0,0]];let prev=f(0),cum=0;
+  for(let i=1;i<=n;i++){const t=i/n,p=f(t);cum+=len3(sub(p,prev));tab.push([t,cum]);prev=p;}
+  return tab;
+}
+function invert(tab,s){                 // arc length -> parameter t
+  let lo=0,hi=tab.length-1;
+  while(hi-lo>1){const m=(lo+hi)>>1;if(tab[m][1]<s)lo=m;else hi=m;}
+  const a=tab[lo],b=tab[hi],d=b[1]-a[1];
+  return d<1e-9?a[0]:a[0]+(b[0]-a[0])*(s-a[1])/d;
+}
+/* along=false : text lines run ACROSS the surface (along v), rows are stacked along u
+   along=true  : text lines run ALONG the surface (along u), rows are stacked around v */
+function addSurfaceRows(fn,h,style,along){
+  const g=along?(p,q)=>fn(q,-1+2*p):(p,q)=>fn(p,-1+2*q);
+  const rowTab=arcTable(p=>g(p,0.5),80);
+  const total=rowTab[rowTab.length-1][1];
+  const rows=Math.floor(total/h),e=0.004;
+  for(let r=0;r<rows;r++){
+    const p=invert(rowTab,(r+0.5)/rows*total);
+    const qTab=arcTable(q=>g(p,q),28);
+    const Wq=qTab[qTab.length-1][1];
+    // fill this row with random phrases that still fit
+    const list=[];let used=0;
+    for(;;){
+      const fit=[];
+      for(let i=0;i<NP;i++)if(h*ASP[i]<=Wq-used)fit.push(i);
+      if(!fit.length)break;
+      const i=fit[(rnd()*fit.length)|0];list.push(i);used+=h*ASP[i];
+    }
+    if(!list.length)continue;
+    const gap=(Wq-used)/(list.length+1);
+    let x=gap;
+    for(const i of list){
+      const w=h*ASP[i];
+      const q=invert(qTab,x+w/2);x+=w+gap;
+      const P=g(p,q);
+      const p0=Math.max(0,p-e),p1=Math.min(1,p+e),q0=Math.max(0,q-e),q1=Math.min(1,q+e);
+      const dQ=norm(sub(g(p,q1),g(p,q0))),dP=norm(sub(g(p1,q),g(p0,q)));
+      const n=norm(cross(dQ,dP));
+      const u=along?q:p,v=-1+2*(along?p:q);
+      const s=style(u,v);
+      INST.push(P[0],P[1],P[2], n[0],n[1],n[2], dQ[0],dQ[1],dQ[2],
+                s.col[0],s.col[1],s.col[2], i,h,s.edge);
+    }
+  }
+}
+
+/* ---------- ROSE BLOOM : 4 rings of petals, each petal built separately ---------- */
+const Hb=1.25, Rm=0.62;                       // bloom height / max radius
+// egg-shaped profile: narrow at the bottom, widest about half way, closes at the top
+const env=t=>Rm*(0.16*(1-t)+0.9*Math.pow(Math.sin(Math.PI*Math.pow(t,1.1)),0.8));
+
+const RINGS=[
+  // n = petals in ring, k = radius scale, t0/t1 = start/end height (0..1), ov = side overlap,
+  // curl = tip bends outward, twist = spiral wrap, asym = pinwheel overlap
+  {n:5,ph0:0.20,           k:1.00,t0:0.03,t1:0.82,ov:1.50,curl:1.0,twist:0.30,asym:0.060},  // outer petals
+  {n:5,ph0:0.20+Math.PI/5, k:0.88,t0:0.06,t1:0.90,ov:1.50,curl:0.6,twist:0.35,asym:0.060},  // 2nd ring
+  {n:4,ph0:0.90,           k:0.74,t0:0.14,t1:0.96,ov:1.55,curl:0.3,twist:0.45,asym:0.070},  // 3rd ring
+  {n:3,ph0:1.70,           k:0.54,t0:0.30,t1:1.00,ov:1.70,curl:0.1,twist:0.60,asym:0.080}   // heart of the rose
+];
+function petalFn(r,j){
+  return (u,v)=>{
+    const t=r.t0+(r.t1-r.t0)*u;
+    const s=Math.sqrt(Math.max(0,1-Math.pow(u,4)))*(0.55+0.45*sstep(0,0.35,u)); // rounded petal outline
+    const hw=(Math.PI/r.n)*r.ov*s;
+    const phi=r.ph0+j*2*Math.PI/r.n+r.twist*u+v*hw;
+    const curl=r.curl*Math.pow(Math.max(0,(u-0.7)/0.3),2)*0.2*Rm;               // tip curls outwards
+    const R=env(t)*r.k*(1+0.11*(1-v*v)+r.asym*v)+curl+0.012*Math.sin(v*6+j)*u*u;
+    const y=t*Hb+0.03*v*v*u;
+    return [R*Math.cos(phi),y,R*Math.sin(phi)];
+  };
+}
+const DEEP=[0.62,0.03,0.28],MID=[0.98,0.22,0.52],LIGHT=[1.0,0.58,0.78];
+function bloomStyle(ri){
+  return (u,v)=>{
+    const tv=Math.min(1,Math.max(0,0.12+u*0.78+ri*0.04+(rnd()-0.5)*0.12));
+    let c=tv<0.5?mixc(DEEP,MID,tv*2):mixc(MID,LIGHT,(tv-0.5)*2);
+    const ao=(0.55+0.45*sstep(0,0.45,u))*(1-0.08*ri);
+    c=[c[0]*ao,c[1]*ao,c[2]*ao];
+    const edge=Math.min(1,Math.pow(Math.abs(v),6)+Math.pow(u,14)*0.8);
+    return {col:c,edge};
+  };
+}
+RINGS.forEach((r,ri)=>{
+  for(let j=0;j<r.n;j++)addSurfaceRows(petalFn(r,j),GLYPH,bloomStyle(ri),false);
+});
+
+/* ---------- SEPALS (pale green fingers under the bloom) ---------- */
+function sepalFn(j){
+  const phi=j*2*Math.PI/5+0.3;
+  return (u,v)=>{
+    const w=0.075*Math.pow(Math.sin(Math.PI*Math.pow(u,0.8)),0.9);
+    const rr=0.06+0.6*u,lat=v*w,y=0.03+0.1*u-0.28*u*u;
+    return [rr*Math.cos(phi)-Math.sin(phi)*lat,y,rr*Math.sin(phi)+Math.cos(phi)*lat];
+  };
+}
+for(let j=0;j<5;j++)addSurfaceRows(sepalFn(j),GLYPH*0.6,()=>({col:[0.78,1.0,0.88],edge:0.3}),true);
+
+/* ---------- STEM (S-curve) ---------- */
+const stemX=y=>0.16*Math.sin(-y*1.1);
+const stemZ=y=>0.06*Math.sin(-y*0.9);
+addSurfaceRows((u,v)=>{
+  const y=-3.3*u,th=Math.PI*(v+1),r=0.05-0.012*u;
+  return [stemX(y)+r*Math.cos(th),y,stemZ(y)+r*Math.sin(th)];
+},GLYPH*0.8,()=>({col:mixc([0.08,0.6,0.38],[0.25,0.95,0.65],rnd()*0.6),edge:0}),true);
+
+/* ---------- LEAVES (3 of them) ---------- */
+function leafFn(attachY,theta,L,Wd,rise,droop,fold){
+  const dx=Math.cos(theta),dz=Math.sin(theta);
+  const sx=stemX(attachY),sz=stemZ(attachY);
+  return (u,v)=>{
+    const w=Wd*Math.pow(Math.sin(Math.PI*Math.pow(u,0.7)),0.85);
+    const ax_=u*L,lat=v*w;
+    const y=attachY+rise*u-droop*u*u+fold*Math.abs(v)*w;
+    return [sx+dx*ax_-dz*lat,y,sz+dz*ax_+dx*lat];
+  };
+}
+function leafStyle(u,v){
+  let c=mixc([0.05,0.6,0.38],[0.3,1.0,0.68],0.2+0.5*Math.abs(v)*rnd()+0.2*rnd());
+  if(Math.abs(v)<0.07)c=mixc(c,[0.8,1,0.9],0.5);      // bright midrib
+  return {col:c,edge:Math.pow(Math.abs(v),5)*0.8};
+}
+addSurfaceRows(leafFn(-0.85,0.35,1.25,0.33,0.70,0.45,0.35),GLYPH,leafStyle,false);          // big leaf, right
+addSurfaceRows(leafFn(-1.55,Math.PI-0.30,1.25,0.30,0.35,0.50,0.35),GLYPH,leafStyle,false);  // big leaf, left
+addSurfaceRows(leafFn(-2.20,0.50,0.75,0.20,0.55,0.10,0.30),GLYPH,leafStyle,false);          // small leaf, right
+
+const INSTN=INST.length/15;
+const instData=new Float32Array(INST);
+
+/* ---------- sparkle trail + stars ---------- */
+const SP=[];
+for(let i=0;i<3500;i++){const age=Math.pow(rnd(),1.25);SP.push(age,rnd(),rnd(),0, 0,0,0);}
+for(let i=0;i<140;i++){
+  let x=rnd()*2-1,y=rnd()*2-1,z=rnd()*2-1;const l=Math.hypot(x,y,z)||1;const r=1.9+rnd()*2.2;
+  SP.push(0,rnd(),rnd(),1, x/l*r,y/l*r-1.0,z/l*r);
+}
+const sparkData=new Float32Array(SP);
+const SPN=SP.length/7;
+
+/* =====================================================================
+   SHADERS
+   ===================================================================== */
+const ROSE_VS=`#version 300 es
+layout(location=0) in vec2 aQ;
+layout(location=1) in vec3 iPos;
+layout(location=2) in vec3 iNor;
+layout(location=3) in vec3 iTan;
+layout(location=4) in vec3 iCol;
+layout(location=5) in vec3 iMisc;   // phrase, size, edge
+uniform mat4 uMV,uP;
+uniform vec2 uVP;
+uniform float uScale;
+uniform vec2 uGrid;
+uniform vec2 uCell;
+uniform float uAsp[160];
+out vec2 vUV; out vec3 vCol; out float vLight;
+void main(){
+  vec4 vc=uMV*vec4(iPos,1.0);
+  vec4 vt=uMV*vec4(iPos+iTan*0.03,1.0);
+  vec4 c=uP*vc, c2=uP*vt;
+  vec2 d=(c2.xy/c2.w-c.xy/c.w)*0.5*uVP;
+  float dl=length(d);
+  d=dl<1e-4?vec2(1.0,0.0):d/dl;
+  if(d.x<0.0)d=-d;                              // keep text upright
+  vec2 pr=vec2(-d.y,d.x);
+  float asp=uAsp[int(iMisc.x+0.5)];
+  float h=iMisc.y*uScale/(-vc.z);               // text height in pixels
+  vec2 px=d*aQ.x*h*asp+pr*aQ.y*h;
+  gl_Position=c;
+  gl_Position.xy+=px/(0.5*uVP)*c.w;
+  vec3 n=normalize(mat3(uMV)*iNor);
+  vec3 L=normalize(vec3(-0.4,0.6,0.7));
+  float diff=abs(dot(n,L));
+  float rim=pow(1.0-abs(n.z),2.5);
+  vLight=0.35+0.75*diff+0.4*rim+0.6*iMisc.z;
+  vCol=iCol;
+  float idx=floor(iMisc.x+0.5);
+  float col=mod(idx,2.0), row=floor(idx/2.0);
+  vUV=vec2((col*uCell.x+(aQ.x+0.5)*asp*uCell.y)/(uGrid.x*uCell.x),
+           (row*uCell.y+(0.5-aQ.y)*uCell.y)/(uGrid.y*uCell.y));
+}`;
+const ROSE_FS=`#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+in vec2 vUV; in vec3 vCol; in float vLight;
+out vec4 o;
+void main(){
+  float a=smoothstep(0.15,0.7,texture(uTex,vUV).a);
+  vec3 base=vCol*vLight*0.16;
+  vec3 txt =vCol*vLight*2.4+vec3(0.10);
+  vec3 c=mix(base,txt,a);
+  c=1.0-exp(-c*1.5);
+  o=vec4(c,1.0);
+}`;
+const SPK_VS=`#version 300 es
+layout(location=0) in vec4 aA;
+layout(location=1) in vec3 aP;
+uniform mat4 uMV,uP;
+uniform float uTime,uScale;
+out float vAlpha; out float vKind; out vec3 vCol;
+void main(){
+  vec3 p; float size; float al;
+  if(aA.w<0.5){
+    float age=aA.x;
+    float a=uTime*0.45-age*5.2;
+    p=vec3(1.15*cos(a),-1.0+1.45*sin(a*0.8+0.7),0.95*sin(a));
+    float ca=cos(0.45),sa=sin(0.45);
+    vec2 q=vec2(p.x,p.y+1.0);
+    p.xy=vec2(ca*q.x-sa*q.y,sa*q.x+ca*q.y)+vec2(0.0,-1.0);
+    p+=(vec3(aA.y,aA.z,fract(aA.y*13.7+aA.z*7.1))-0.5)*(0.04+0.32*age);
+    al=pow(1.0-age,1.5)*(0.55+0.45*sin(uTime*4.0+aA.z*60.0));
+    size=0.010+0.012*aA.y;
+    vCol=mix(vec3(1.0,0.55,0.75),vec3(1.0,0.85,0.7),aA.z);
+  }else{
+    p=aP;
+    al=0.35+0.65*abs(sin(uTime*1.5+aA.y*30.0));
+    size=0.02+0.03*aA.z;
+    vCol=vec3(1.0,0.85,0.95);
+  }
+  vec4 vc=uMV*vec4(p,1.0);
+  gl_Position=uP*vc;
+  gl_PointSize=max(1.5,size*uScale/(-vc.z));
+  vAlpha=al; vKind=aA.w;
+}`;
+const SPK_FS=`#version 300 es
+precision mediump float;
+in float vAlpha; in float vKind; in vec3 vCol;
+out vec4 o;
+void main(){
+  vec2 p=gl_PointCoord-0.5;
+  float d=length(p);
+  float soft=smoothstep(0.5,0.0,d); soft*=soft;
+  float a=soft;
+  if(vKind>0.5){
+    a+=0.9*max(0.0,1.0-abs(p.x)*18.0)*max(0.0,1.0-abs(p.y)*2.2);
+    a+=0.9*max(0.0,1.0-abs(p.y)*18.0)*max(0.0,1.0-abs(p.x)*2.2);
+  }
+  o=vec4(vCol*a*vAlpha,a*vAlpha);
+}`;
+
+const roseP=makeProgram(ROSE_VS,ROSE_FS);
+const spkP=makeProgram(SPK_VS,SPK_FS);
+const RU={mv:gl.getUniformLocation(roseP,'uMV'),p:gl.getUniformLocation(roseP,'uP'),vp:gl.getUniformLocation(roseP,'uVP'),
+          sc:gl.getUniformLocation(roseP,'uScale'),grid:gl.getUniformLocation(roseP,'uGrid'),cell:gl.getUniformLocation(roseP,'uCell'),
+          asp:gl.getUniformLocation(roseP,'uAsp'),tex:gl.getUniformLocation(roseP,'uTex')};
+const SU={mv:gl.getUniformLocation(spkP,'uMV'),p:gl.getUniformLocation(spkP,'uP'),t:gl.getUniformLocation(spkP,'uTime'),sc:gl.getUniformLocation(spkP,'uScale')};
+
+// rose VAO (instanced quads)
+const roseVAO=gl.createVertexArray();gl.bindVertexArray(roseVAO);
+const qb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,qb);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.5,-.5, .5,-.5, -.5,.5, .5,.5]),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+const ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferData(gl.ARRAY_BUFFER,instData,gl.STATIC_DRAW);
+[[1,0],[2,12],[3,24],[4,36],[5,48]].forEach(([l,o])=>{
+  gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,60,o);gl.vertexAttribDivisor(l,1);
+});
+// sparkle VAO
+const spkVAO=gl.createVertexArray();gl.bindVertexArray(spkVAO);
+const sb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.bufferData(gl.ARRAY_BUFFER,sparkData,gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,28,0);
+gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,28,16);
+gl.bindVertexArray(null);
+
+/* =====================================================================
+   CONTROLS – hover, drag (with inertia), wheel / pinch zoom, zoom button
+   ===================================================================== */
+const ZMIN=0.12;
+let rot=0,vel=0.005,yaw=0,yawT=0,tilt=0.12,tiltT=0.12,zoom=1,zoomT=1;
+let drag=false,lx=0,ly=0;
+const AUTO=0.005,ptrs=new Map();
+const zbtn=document.getElementById('zbtn');
+function syncBtn(){zbtn.textContent=zoomT>0.5?'🔍 Read the words':'⤢ Full rose';}
+cv.addEventListener('pointerdown',e=>{
+  ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  drag=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';
+});
+cv.addEventListener('pointermove',e=>{
+  if(ptrs.has(e.pointerId)){
+    if(ptrs.size===2){                                   // pinch zoom
+      const o=[...ptrs.values()];const d0=Math.hypot(o[0][0]-o[1][0],o[0][1]-o[1][1]);
+      ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+      const n=[...ptrs.values()];const d1=Math.hypot(n[0][0]-n[1][0],n[0][1]-n[1][1]);
+      if(d1>0)zoomT=Math.min(1,Math.max(ZMIN,zoomT*d0/d1));
+      syncBtn();return;
+    }
+    ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  }
+  if(drag){
+    const dx=e.clientX-lx,dy=e.clientY-ly;
+    rot+=dx*0.01;vel=dx*0.01;
+    tiltT=Math.max(-0.7,Math.min(0.9,tiltT+dy*0.005));
+    lx=e.clientX;ly=e.clientY;
+  }else if(e.pointerType==='mouse'){                      // hover: rose follows the cursor
+    yawT=(e.clientX/W-0.5)*1.5;
+    tiltT=0.12+(e.clientY/H-0.5)*0.8;
+  }
+});
+['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,e=>{
+  ptrs.delete(e.pointerId);if(ptrs.size===0){drag=false;cv.style.cursor='grab';}
+}));
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  zoomT=Math.min(1,Math.max(ZMIN,zoomT*Math.exp(e.deltaY*0.0012)));syncBtn();
+},{passive:false});
+cv.addEventListener('dblclick',()=>{zoomT=1;tiltT=0.12;yawT=0;syncBtn();});
+zbtn.addEventListener('click',()=>{zoomT=zoomT>0.5?0.14:1;syncBtn();});
+
+/* =====================================================================
+   RENDER LOOP
+   ===================================================================== */
+const FOV=35*Math.PI/180;
+gl.clearColor(0,0,0,0);
+function frame(ts){
+  if(!drag){rot+=vel;vel+=(AUTO-vel)*0.03;}
+  yaw+=(yawT-yaw)*0.08;tilt+=(tiltT-tilt)*0.08;zoom+=(zoomT-zoom)*0.12;
+
+  const asp=cv.width/cv.height;
+  const baseD=Math.max(9.8,3.4/(2*Math.tan(FOV/2)*asp));
+  const D=baseD*zoom;
+  const zf=Math.min(1,Math.max(0,(1-zoom)/(1-ZMIN)));
+  const shiftY=-0.35-zf*1.3;                              // zooming glides up to the bloom
+  const P=perspective(FOV,asp,0.2,60);
+  const MV=mul(trans(0,shiftY,-D),mul(rotX(tilt),mul(rotY(rot+yaw),trans(0,1.0,0))));
+  const scale=(cv.height/2)/Math.tan(FOV/2);
+
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+
+  // 1) the rose (opaque + depth tested, so petals hide each other properly)
+  gl.disable(gl.BLEND);gl.depthMask(true);
+  gl.useProgram(roseP);
+  gl.uniformMatrix4fv(RU.mv,false,MV);gl.uniformMatrix4fv(RU.p,false,P);
+  gl.uniform2f(RU.vp,cv.width,cv.height);gl.uniform1f(RU.sc,scale);
+  gl.uniform2f(RU.grid,COLS,ROWS);gl.uniform2f(RU.cell,CW,CH);
+  gl.uniform1fv(RU.asp,ASP);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(RU.tex,0);
+  gl.bindVertexArray(roseVAO);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,INSTN);
+
+  // 2) glowing sparkle trail + stars (additive)
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);
+  gl.useProgram(spkP);
+  gl.uniformMatrix4fv(SU.mv,false,MV);gl.uniformMatrix4fv(SU.p,false,P);
+  gl.uniform1f(SU.t,ts/1000);gl.uniform1f(SU.sc,scale);
+  gl.bindVertexArray(spkVAO);
+  gl.drawArrays(gl.POINTS,0,SPN);
+
+  requestAnimationFrame(frame);
+}
+let started=false;
+function startRose(){
+  if(started)return;started=true;
+  zoom=1.7;vel=0.09;                 // flies in while spinning, then slows down
+  requestAnimationFrame(frame);
+}
+</script>
+
+<script>
+/* =====================================================================
+   FIRST PAGE  –  EDIT THESE THREE THINGS
+   ===================================================================== */
+const HER_NAME="bhoomiiii";                 // her name, e.g. "Priya"  (leave "" to say "you")
+const FROM_NAME="Praveen";         // your name, shown at the end
+const LINES=[                      // your message, one line at a time. {name} = her name
+  {t:"Hey {name}…"},
+  {t:"I know things feel different between us now. I feel it too."},
+  {t:"I’m not perfect. Sometimes I get jealous and overthink, and that part is on me, not on you."},
+  {t:"But the truth is, I still care about you more than I dont know how to say."},
+  {t:"So I did the one thing . I coded something for you. idk should i send like this or nor , sorry if i am doing anything wrongg sorryyy"},
+  {t:"One language was never enough to say it, so I used many.",em:true}
+];
+const FINAL_NOTE="Whatever happens, I wanted you to know this. — "+FROM_NAME;
+
+(function(){
+  const nm=HER_NAME||"you";
+  const intro=document.getElementById('intro'),linesEl=document.getElementById('lines'),
+        btn=document.getElementById('openBtn'),skip=document.getElementById('skip');
+  document.getElementById('forLine').textContent=HER_NAME?('FOR '+HER_NAME.toUpperCase()):'FOR YOU';
+  document.getElementById('note').textContent=FINAL_NOTE;
+  // twinkling stars
+  const sc=document.getElementById('stars');
+  for(let i=0;i<70;i++){
+    const s=document.createElement('div');s.className='st';
+    const z=Math.random()*2+0.6;
+    s.style.cssText='left:'+Math.random()*100+'%;top:'+Math.random()*100+'%;width:'+z+'px;height:'+z+'px;animation-delay:'+Math.random()*3+'s';
+    sc.appendChild(s);
+  }
+  // lines
+  const els=LINES.map(l=>{const p=document.createElement('p');p.textContent=l.t.replace('{name}',nm);if(l.em)p.className='em';linesEl.appendChild(p);return p;});
+  let i=0,timer=null;
+  function next(){
+    if(i<els.length){els[i++].classList.add('show');}
+    if(i>=els.length){clearInterval(timer);setTimeout(()=>{btn.classList.add('show');skip.style.display='none';},1200);}
+  }
+  setTimeout(()=>{next();timer=setInterval(next,2600);},700);
+  intro.addEventListener('click',e=>{if(e.target===btn)return;if(i<els.length)next();});
+  btn.addEventListener('click',()=>{
+    document.body.classList.add('open');
+    if(typeof startRose==='function')startRose();
+    setTimeout(()=>{intro.style.display='none';},2200);
+  });
+})();
+</script>
+</body>
+</html>
